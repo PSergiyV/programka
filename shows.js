@@ -6,7 +6,7 @@
   2) SHOWS — усі програмки. Нова вистава = ще один рядок:
        "слово-латиницею": { title: "Назва", url: "https://psergiyv.github.io/слово-латиницею/" },
 */
-var API = "ВСТАВТЕ_СЮДИ_АДРЕСУ_EXEC";
+var API = "https://script.google.com/macros/s/AKfycbz7YeX81yCRmDiY7fGLtAoVH-XBEcPDwyLKU7GSU7Cy3BpWTK5LjWNKR-w4eUvYkU1wnw/exec";
 
 // Яку програмку відкривати, поки пульт ще не підключений (або якщо Google не відповів)
 var DEFAULT = "svingery";
