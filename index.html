@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#110c0a">
+<title>Програмка — Modern Theater</title>
+<meta name="robots" content="noindex">
+<!-- Сюди веде QR-код з банера. Сторінка питає у Google Apps Script, яка вистава зараз увімкнена (кнопками на pult.html), і одразу відкриває її програмку. -->
+<style>
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:#110c0a;color:#f1e6d4;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center}
+  .box{max-width:420px;width:100%}
+  .brand{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#d4aa5e;margin:0 0 18px}
+  .dots{display:inline-flex;gap:8px;margin:6px 0 14px}
+  .dots i{width:9px;height:9px;border-radius:50%;background:#d4aa5e;animation:p 1s infinite ease-in-out}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes p{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+  ul{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+  a{display:block;padding:14px 16px;border:1.5px solid #d4aa5e;color:#d4aa5e;text-decoration:none;font-weight:600;letter-spacing:.04em}
+  a:active{background:#d4aa5e;color:#110c0a}
+  [hidden]{display:none!important}
+</style>
+<script src="shows.js"></script>
+</head>
+<body>
+<div class="box">
+  <p class="brand">Modern Theater</p>
+  <div id="wait"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><p>Відкриваємо програмку…</p></div>
+  <div id="list" hidden>
+    <p>Оберіть виставу:</p>
+    <ul id="links"></ul>
+  </div>
+</div>
+<script>
+var done = false;
+function go(key){
+  var s = SHOWS[key];
+  if (!s || done) return !!s;
+  done = true;
+  location.replace(s.url);
+  return true;
+}
+function showList(){
+  if (done) return;
+  done = true;
+  var ul = document.getElementById("links");
+  for (var k in SHOWS) {
+    var li = document.createElement("li"), a = document.createElement("a");
+    a.href = SHOWS[k].url; a.textContent = SHOWS[k].title;
+    li.appendChild(a); ul.appendChild(li);
+  }
+  document.getElementById("wait").hidden = true;
+  document.getElementById("list").hidden = false;
+}
+// Якщо Google не відповів за 8 секунд (поганий зв'язок) — показуємо список, щоб людина не чекала вічно
+if (!API || API.indexOf("/exec") < 0) { go(DEFAULT); }   // пульт ще не підключений — одразу відкриваємо основну програмку
+setTimeout(function(){ if (!go(DEFAULT)) showList(); }, 8000);
+fetch(API + "?get=1&v=" + Date.now(), { cache: "no-store" })
+  .then(function(r){ return r.json(); })
+  .then(function(d){ if (!go(d && d.show)) go(DEFAULT) || showList(); })
+  .catch(function(){ go(DEFAULT) || showList(); });
+</script>
+</body>
+</html>

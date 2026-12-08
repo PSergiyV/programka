@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#110c0a">
+<title>Пульт програмок</title>
+<meta name="robots" content="noindex, nofollow">
+<!-- Пульт: кнопками обираєте, яку програмку відкриває QR-код на банері. Без PIN-коду нічого не змінюється. -->
+<style>
+  :root{--night:#110c0a;--velvet:#1d1411;--moon:#f1e6d4;--mist:#b3a08c;--gold:#d4aa5e;--line:#3a2a20;--wine:#7d1622;color-scheme:dark}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--night);color:var(--moon);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{padding:24px max(16px,env(safe-area-inset-left,0px)) 40px}
+  .wrap{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+  .brand{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:0;text-align:center}
+  h1{margin:0;font-size:26px;text-align:center}
+  .now{background:var(--velvet);border:1px solid var(--line);padding:16px;text-align:center}
+  .now small{display:block;color:var(--mist);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+  .now b{display:block;font-size:24px;color:var(--gold);margin-top:2px}
+  .shows{display:flex;flex-direction:column;gap:12px}
+  .shows button{font-family:inherit;font-weight:600;font-size:19px;line-height:1.2;padding:18px 16px;border-radius:4px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .shows button.on{background:var(--gold);color:var(--night)}
+  .shows button.on::after{content:"✓ зараз";font-size:14px;font-weight:600}
+  .shows button[disabled]{opacity:.55;cursor:wait}
+  form{display:flex;flex-direction:column;gap:12px;background:var(--velvet);border:1px solid var(--line);padding:18px}
+  label{font-size:14px;color:var(--mist)}
+  input[type=password]{font-family:inherit;font-size:22px;line-height:1;letter-spacing:.3em;text-align:center;padding:12px;background:var(--night);color:var(--moon);border:1px solid var(--line);border-radius:4px;width:100%}
+  input[type=password]:focus{outline:none;border-color:var(--gold)}
+  .row{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mist)}
+  .go{font-family:inherit;font-weight:600;font-size:17px;padding:14px;border:0;border-radius:4px;background:var(--gold);color:var(--night);cursor:pointer}
+  .status{min-height:1.5em;margin:0;text-align:center;font-size:15px}
+  .status.ok{color:var(--gold)} .status.err{color:#ff8a8a}
+  .links{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+  .links a,.links button{color:var(--mist);background:none;border:0;font:inherit;padding:0;cursor:pointer;text-decoration:underline}
+  [hidden]{display:none!important}
+</style>
+<script src="shows.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand">Modern Theater</p>
+  <h1>Пульт програмок</h1>
+
+  <form id="login" hidden>
+    <label for="pin">PIN-код</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+    <label class="row"><input id="remember" type="checkbox" checked> Запам'ятати на цьому телефоні</label>
+    <button class="go" type="submit">Увійти</button>
+  </form>
+
+  <div id="panel" hidden>
+    <div class="now"><small>QR-код зараз відкриває</small><b id="current">…</b></div>
+    <p style="margin:18px 0 10px;color:var(--mist);font-size:14px;text-align:center">Натисніть виставу, щоб увімкнути її програмку:</p>
+    <div class="shows" id="shows"></div>
+  </div>
+
+  <p class="status" id="status" role="status"></p>
+
+  <div class="links" id="links" hidden>
+    <a href="./" target="_blank" rel="noopener">Перевірити, що відкриває QR →</a>
+    <button type="button" id="logout">Вийти</button>
+  </div>
+</div>
+<script>
+var KEY = "programka-pin", pin = "";
+try { pin = localStorage.getItem(KEY) || ""; } catch (e) {}
+
+var $ = function(id){ return document.getElementById(id); };
+function say(t, cls){ var s = $("status"); s.textContent = t || ""; s.className = "status" + (cls ? " " + cls : ""); }
+
+function api(params){
+  var q = Object.keys(params).map(function(k){ return k + "=" + encodeURIComponent(params[k]); }).join("&");
+  return fetch(API + "?" + q + "&v=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.json(); });
+}
+
+function render(current){
+  $("current").textContent = SHOWS[current] ? SHOWS[current].title : "— не обрано —";
+  var box = $("shows"); box.innerHTML = "";
+  Object.keys(SHOWS).forEach(function(k){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = SHOWS[k].title;
+    if (k === current) b.className = "on";
+    b.onclick = function(){ setShow(k); };
+    box.appendChild(b);
+  });
+}
+
+function setShow(k){
+  var btns = document.querySelectorAll(".shows button");
+  btns.forEach(function(b){ b.disabled = true; });
+  say("Перемикаю…");
+  api({ set: k, pin: pin }).then(function(d){
+    if (d.ok) { render(d.show); say("Готово! QR-код тепер відкриває «" + SHOWS[d.show].title + "».", "ok"); }
+    else if (d.error === "pin") { logout(); say("Неправильний PIN-код.", "err"); }
+    else if (d.error === "locked") { say("Забагато невдалих спроб. Спробуйте через 10 хвилин.", "err"); }
+    else { say("Не вдалося перемкнути. Спробуйте ще раз.", "err"); }
+  }).catch(function(){ say("Немає зв'язку з Google. Перевірте інтернет і спробуйте ще раз.", "err"); })
+    .finally(function(){ btns.forEach(function(b){ b.disabled = false; }); });
+}
+
+function openPanel(){
+  $("login").hidden = true; $("panel").hidden = false; $("links").hidden = false;
+  say("Завантажую…");
+  api({ get: 1 }).then(function(d){ render(d.show); say(""); })
+    .catch(function(){ render(""); say("Немає зв'язку з Google. Оновіть сторінку.", "err"); });
+}
+
+function logout(){
+  pin = ""; try { localStorage.removeItem(KEY); } catch (e) {}
+  $("panel").hidden = true; $("links").hidden = true; $("login").hidden = false; say("");
+  $("pin").value = ""; $("pin").focus();
+}
+
+$("login").onsubmit = function(e){
+  e.preventDefault();
+  var p = $("pin").value.trim(); if (!p) return;
+  say("Перевіряю…");
+  api({ check: 1, pin: p }).then(function(d){
+    if (d.ok) {
+      pin = p;
+      if ($("remember").checked) { try { localStorage.setItem(KEY, p); } catch (e) {} }
+      openPanel();
+    } else if (d.error === "locked") { say("Забагато невдалих спроб. Спробуйте через 10 хвилин.", "err"); }
+    else { say("Неправильний PIN-код.", "err"); }
+  }).catch(function(){ say("Немає зв'язку з Google. Спробуйте ще раз.", "err"); });
+};
+$("logout").onclick = logout;
+
+if (pin) openPanel(); else { $("login").hidden = false; }
+</script>
+</body>
+</html>
